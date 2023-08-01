@@ -1,0 +1,79 @@
+body {
+    font-family: sans-serif;
+  }
+  
+  .widget-container {
+    padding: 1rem 2rem;
+    width: 450px;
+    height: 100%;
+    position: fixed;
+    z-index: 9999;
+    top: 10px;
+    right: 10px;
+    flex-direction: column;
+    transition-property: all;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    transition-duration: 150ms;
+  }
+  
+  .widget {
+    position: absolute;
+    height: 100px;
+    background: #151515;
+    color: #fff;
+    display: flex;
+    justify-content: space-between;
+    right: -300px; /* Start the element off the screen on the right */
+    border-radius: 4px;
+    width: 400px;
+    margin-bottom: 10px;
+    box-shadow: 0px 2px 5px rgba(0, 0, 0, 0.2);
+    animation: slideInRight 0.5s forwards;
+    transition-property: all;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    transition-duration: 300ms;
+  }
+  
+  .widget-text-container {
+    padding: 1rem 0 1rem 1.5rem;
+    height: 80px;
+  }
+  
+  .removed {
+    opacity: 0;
+  }
+  
+  .remove-button {
+    cursor: pointer;
+    text-decoration: none;
+    font-size: 36px;
+    border: none;
+    background: none;
+    color: #a8a8a8;
+    padding: 0.5rem 1rem;
+    transition-property: color;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+    transition-duration: 300ms;
+  }
+  
+  .remove-button:hover {
+    text-decoration: none;
+    border: none;
+    color: #fff;
+  }
+  
+  @keyframes slideInRight {
+    from {
+      right: -300px; /* Start the element off the screen on the right */
+    }
+    to {
+      right: 20px; /* Adjust the final position as needed */
+    }
+  }
+  
+  @keyframes stackUp {
+    to {
+      transform: translateY(-100%);
+    }
+  }
+  
