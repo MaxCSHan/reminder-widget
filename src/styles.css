@@ -33,6 +33,12 @@ body {
     transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
     transition-duration: 300ms;
   }
+
+  .block-link{
+    text-decoration: none;
+    color: #fff;
+    width: 100%;
+  }
   
   .widget-text-container {
     padding: 1rem 0 1rem 1.5rem;

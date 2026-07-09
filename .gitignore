@@ -1,2 +1,8 @@
 dist
 node_modules
+node_modules/
+.venv/
+venv/
+.angular/cache/
+dist/
+.DS_Store

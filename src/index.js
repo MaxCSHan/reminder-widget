@@ -1,4 +1,6 @@
-import './styles.css';
+import "./styles.css";
+
+window.dataLayer = [];
 
 /**
  * Represents a Block widget.
@@ -23,7 +25,9 @@ class Block {
     widgetMargin,
     widgetContainer,
     text,
-    parentInstance
+    parentInstance,
+    url,
+    blockId,
   }) {
     this.widgetIndex = widgetIndex;
     this.position = position;
@@ -33,29 +37,59 @@ class Block {
     this.widgetContainer = widgetContainer;
     this.timeoutIds = [];
     this.parentInstance = parentInstance;
+    this.blockId = blockId;
     this.text =
       text && text.length > 0
         ? text
         : `Welcome back User! 
     You still got something in your cart, go checkout now!`;
-
+    this.url = url;
     this.widgetRef = document.createElement("div");
     const widgetId = this.widgetIndex;
     this.widgetRef.setAttribute("class", "widget");
     this.widgetRef.setAttribute("widgetIndex", widgetId);
 
-    this.widgetRef.innerHTML = `
+    if (this.url) {
+      this.widgetRef.innerHTML = `
+      <a class="block-link" target="_blank" href="${this.url}"><div class="widget-text-container">${this.text}</div></a>
+        `;
+    } else {
+      this.widgetRef.innerHTML = `
         <div class="widget-text-container">${this.text}</div>
         `;
+    }
+    const dataLayer = window.dataLayer || [];
 
     const removeBtn = document.createElement("button");
     removeBtn.setAttribute("class", "remove-button");
     removeBtn.innerHTML = "x";
     removeBtn.addEventListener("click", () => {
+      dataLayer.push({
+        event: "close_widget",
+        widgetIndex: this.widgetIndex,
+        position: this.position,
+        message: text,
+        url: url,
+        blockId: this.blockId,
+      });
       this.#removeWidget(this.widgetRef, widgetId);
     });
 
     this.widgetRef.appendChild(removeBtn);
+    this.widgetRef.addEventListener("click", (event) => {
+      if (event.target.classList.contains("remove-button")) {
+        return; // Ignore the click on the excluded element
+      }
+
+      dataLayer.push({
+        event: "click_widget",
+        widgetIndex: this.widgetIndex,
+        position: this.position,
+        message: text,
+        url: url,
+        blockId: this.blockId,
+      });
+    });
     this.widgetRef.style = `top: ${20 + this.widgetMargin * this.position}px;`;
     this.widgetContainer.appendChild(this.widgetRef);
     this.#addWidgetTimeouts(this.widgetRef, this.timeoutIds);
@@ -126,7 +160,7 @@ class Reminder {
   constructor({
     lastingTime = 5000,
     animationTime = 200,
-    widgetMargin = 120
+    widgetMargin = 120,
   } = {}) {
     this.#bodyElement = document.querySelector("body");
     this.#widgetIndex = 0;
@@ -153,7 +187,7 @@ class Reminder {
    * Creates a new widget.
    * @param {string} [text] - The optional text content for the widget.
    */
-  createWidget(text) {
+  createWidget(text, url, campaignId) {
     const block = new Block({
       widgetIndex: this.#widgetIndex,
       position: this.#position,
@@ -162,7 +196,19 @@ class Reminder {
       widgetMargin: this.#widgetMargin,
       widgetContainer: this.#widgetContainer,
       parentInstance: this,
-      text
+      text,
+      url,
+      blockId: campaignId,
+    });
+
+    const dataLayer = window.dataLayer || [];
+    dataLayer.push({
+      event: "view_widget",
+      widgetIndex: this.#widgetIndex,
+      position: this.#position,
+      message: text,
+      url: url,
+      blockId: campaignId,
     });
 
     this.#position += 1;
@@ -175,8 +221,129 @@ class Reminder {
   reducePosition() {
     this.#position -= 1;
   }
+
+  /**
+   * Loads the configuration from a JSON object.
+   * @param {Object} config - The configuration object.
+   */
+  loadConfig(config, groupSize = 3, delay) {
+    if (!config || !config.campaigns) {
+      return;
+    }
+
+    const delayTime = delay !== undefined ? delay : this.#lastingTime - 1000;
+    const now = new Date();
+    const ongoingCampaigns = config.campaigns.filter((campaign) => {
+      const startTime = new Date(campaign.start_time);
+      const endTime = new Date(campaign.end_time);
+      return now >= startTime && now <= endTime;
+    });
+
+    const numGroups = Math.ceil(ongoingCampaigns.length / groupSize);
+
+    for (let i = 0; i < numGroups; i++) {
+      const groupCampaigns = config.campaigns.slice(
+        i * groupSize,
+        (i + 1) * groupSize
+      );
+
+      groupCampaigns.forEach((campaign) => {
+        setTimeout(() => {
+          this.createWidget(
+            campaign.message,
+            campaign.url,
+            campaign.campaign_id
+          );
+        }, i * delayTime);
+      });
+    }
+  }
+  // loadConfig(config) {
+  //   if (!config || !config.campaigns) {
+  //     return;
+  //   }
+
+  //   const now = new Date();
+
+  //   config.campaigns.forEach((campaign) => {
+  //     const startTime = new Date(campaign.start_time);
+  //     const endTime = new Date(campaign.end_time);
+  //     const timeDiff = startTime - now;
+
+  //     if (now >= startTime && now <= endTime) {
+  //       this.createWidget(campaign.message);
+  //     }
+  //     else if (timeDiff > 0 && timeDiff <= 3600000) {
+  //         setTimeout(() => {
+  //           this.createWidget(campaign.message);
+  //         }, timeDiff);
+  //     }
+  //   });
+  // }
 }
 
-// Create and initialize the widget class
-const globalReminder = new Reminder();
+const dataLastingTime = document.currentScript.getAttribute("data-lastingTime");
+const dataAnimationTime =
+  document.currentScript.getAttribute("data-animationTime");
+const dataWidgetMargin =
+  document.currentScript.getAttribute("data-widgetMargin");
+
+let options = {};
+if (dataLastingTime) options.lastingTime = parseInt(dataLastingTime);
+if (dataAnimationTime) options.animationTime = parseInt(dataAnimationTime);
+if (dataWidgetMargin) options.widgetMargin = parseInt(dataWidgetMargin);
+
+// Create and initialize the widget class with custom lastingTime and animationTime
+const globalReminder = new Reminder(options);
+
 window.ReminderWidget = globalReminder;
+
+const config = {
+  campaigns: [
+    {
+      campaign_name: "Campaign 1",
+      campaign_id: 1,
+      start_time: "2023-08-14T09:54:20.542Z",
+      end_time: "2023-08-15T09:55:20.542Z",
+      message: "Welcome to Campaign 1!",
+      url: "https://www.google.com",
+    },
+    {
+      campaign_name: "Campaign 2",
+      campaign_id: 2,
+      start_time: "2023-08-14T09:54:20.542Z",
+      end_time: "2023-08-15T09:55:20.542Z",
+      message: "Welcome to Campaign 2!",
+    },
+    {
+      campaign_name: "Campaign 3",
+      campaign_id: 3,
+      start_time: "2023-08-14T09:54:20.542Z",
+      end_time: "2023-08-15T09:55:20.542Z",
+      message: "Welcome to Campaign 3!",
+    },
+    {
+      campaign_name: "Campaign 4",
+      campaign_id: 4,
+      start_time: "2023-08-14T09:54:20.542Z",
+      end_time: "2023-08-15T09:55:20.542Z",
+      message: "Welcome to Campaign 4!",
+    },
+    {
+      campaign_name: "Campaign 5",
+      campaign_id: 5,
+      start_time: "2023-08-14T09:54:20.542Z",
+      end_time: "2023-08-15T09:55:20.542Z",
+      message: "Welcome to Campaign 5!",
+    },
+    {
+      campaign_name: "Campaign 6",
+      campaign_id: 6,
+      start_time: "2023-08-14T09:54:20.542Z",
+      end_time: "2023-08-15T09:55:20.542Z",
+      message: "Welcome to Campaign 6!",
+    },
+  ],
+};
+
+globalReminder.loadConfig(config);
